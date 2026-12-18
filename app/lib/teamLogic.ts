@@ -273,14 +273,24 @@ export function distributeToSessions(
 
 // ---------- 表示用ヘルパー ----------
 
-/** チーム番号をアルファベットに変換 (1→A, 2→B, ...) */
-export function teamLetter(num: number): string {
-  if (num >= 1 && num <= 26) return String.fromCharCode(64 + num);
-  return `T${num}`;
+/** チーム番号の表示ラベル (1→"1", 2→"2", ...) */
+export function teamLabel(num: number): string {
+  return String(num);
 }
 
 export function teamName(num: number): string {
-  return `チーム${teamLetter(num)}`;
+  return `チーム${teamLabel(num)}`;
+}
+
+/** 参加者の並び順 index をアルファベット記号に変換 (0→A, 25→Z, 26→AA, ...) */
+export function memberCode(index: number): string {
+  let n = index;
+  let s = "";
+  do {
+    s = String.fromCharCode(65 + (n % 26)) + s;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return s;
 }
 
 const TEAM_COLORS = [

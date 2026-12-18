@@ -16,8 +16,9 @@ import {
   calcTeamSizesFromCount,
   distributeToSessions,
   generateRoundRobin,
+  memberCode,
   teamColor,
-  teamLetter,
+  teamLabel,
   teamName,
   teamTextColor,
 } from "./lib/teamLogic";
@@ -90,6 +91,13 @@ export default function Home() {
     () => members.filter((m) => selectedIds.has(m.id)),
     [members, selectedIds],
   );
+
+  // 今日の参加者に A, B, C… の記号を割り当て（メンバー帳の並び順）
+  const memberCodes = useMemo(() => {
+    const map = new Map<string, string>();
+    selectedMembers.forEach((m, i) => map.set(m.id, memberCode(i)));
+    return map;
+  }, [selectedMembers]);
 
   const teamSizes = useMemo(() => {
     const n = selectedMembers.length;
@@ -226,6 +234,7 @@ export default function Home() {
       <SetupScreen
         members={members}
         selectedIds={selectedIds}
+        memberCodes={memberCodes}
         format={format}
         customNumTeams={customNumTeams}
         courtCount={courtCount}
@@ -259,6 +268,7 @@ export default function Home() {
           selectedMembers={selectedMembers}
           memberTeam={memberTeam}
           memberById={memberById}
+          memberCodes={memberCodes}
           revealedIds={revealedIds}
           lastReveal={lastReveal}
           onReveal={handleReveal}
@@ -283,6 +293,7 @@ export default function Home() {
     <MatchesScreen
       assignment={assignment}
       memberById={memberById}
+      memberCodes={memberCodes}
       numTeams={numTeams}
       courtCount={courtCount}
       refereeMode={refereeMode}
@@ -299,6 +310,7 @@ export default function Home() {
 function SetupScreen(props: {
   members: Member[];
   selectedIds: Set<string>;
+  memberCodes: Map<string, string>;
   format: Format;
   customNumTeams: number;
   courtCount: CourtCount;
@@ -319,7 +331,7 @@ function SetupScreen(props: {
   onStart: () => void;
 }) {
   const {
-    members, selectedIds, format, customNumTeams, courtCount, refereeMode,
+    members, selectedIds, memberCodes, format, customNumTeams, courtCount, refereeMode,
     manualFixed, teamSizes, elementaryCount,
     onToggleSelect, onSelectAll, onDeselectAll,
     onSetFormat, onSetCustomNumTeams, onSetCourtCount, onSetReferee,
@@ -468,7 +480,7 @@ function SetupScreen(props: {
                       checked ? "border-sky-500 bg-sky-50" : "border-slate-200 bg-white"
                     }`}
                   >
-                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-xs ${checked ? "bg-sky-500 text-white" : "bg-slate-100 text-transparent"}`}>✓</span>
+                    <span className={`min-w-5 h-5 px-1 rounded-md flex items-center justify-center shrink-0 text-xs font-bold ${checked ? "bg-sky-500 text-white" : "bg-slate-100 text-transparent"}`}>{checked ? memberCodes.get(m.id) : "✓"}</span>
                     <span className="text-sm font-medium truncate">{m.name}</span>
                     {m.grade === "elementary" && <GradeBadge grade="elementary" mini />}
                   </button>
@@ -500,7 +512,7 @@ function SetupScreen(props: {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {teamSizes.map((sz, i) => (
                   <span key={i} className={`text-xs font-bold text-white px-2 py-0.5 rounded ${teamColor(i + 1)}`}>
-                    {teamLetter(i + 1)}: {sz}人
+                    {teamLabel(i + 1)}: {sz}人
                   </span>
                 ))}
               </div>
@@ -740,7 +752,7 @@ function ManualFixList({ members, numTeams, manualFixed, onSet }: {
               className="px-2 py-1.5 rounded-lg border-2 border-slate-200 bg-white text-sm focus:border-sky-500 outline-none">
               <option value="auto">自動</option>
               {Array.from({ length: numTeams }, (_, i) => i + 1).map((t) => (
-                <option key={t} value={t}>チーム {teamLetter(t)}</option>
+                <option key={t} value={t}>チーム {teamLabel(t)}</option>
               ))}
             </select>
           </div>
@@ -755,7 +767,7 @@ function ManualFixList({ members, numTeams, manualFixed, onSet }: {
  * ==================================================================== */
 
 function RevealScreen({
-  selectedMembers, memberTeam, memberById,
+  selectedMembers, memberTeam, memberById, memberCodes,
   revealedIds, lastReveal,
   onReveal, onRevealAll, onDismissReveal,
   onGotoMatches, onReshuffle, onBack,
@@ -763,6 +775,7 @@ function RevealScreen({
   selectedMembers: Member[];
   memberTeam: Map<string, number>;
   memberById: Map<string, Member>;
+  memberCodes: Map<string, string>;
   revealedIds: Set<string>;
   lastReveal: { memberId: string; teamNumber: number } | null;
   onReveal: (id: string) => void;
@@ -816,6 +829,7 @@ function RevealScreen({
     return (
       <RevealOverlay
         memberName={member?.name ?? ""}
+        code={memberCodes.get(lastReveal.memberId) ?? ""}
         grade={member?.grade}
         teamNumber={lastReveal.teamNumber}
         onDismiss={onDismissReveal}
@@ -846,11 +860,12 @@ function RevealScreen({
                       : "bg-white text-slate-800 border-2 border-slate-200"
                   }`}>
                   <span className="block truncate">{m.name}</span>
+                  <span className={`block text-xs mt-0.5 ${revealed ? "text-white/90" : "text-slate-400"}`}>{memberCodes.get(m.id)}</span>
                   {m.grade === "elementary" && (
                     <span className="absolute top-1.5 left-2"><GradeBadge grade="elementary" mini /></span>
                   )}
                   {revealed && team !== undefined && (
-                    <span className="absolute top-1.5 right-2 text-xs bg-white/30 rounded px-1.5">{teamLetter(team)}</span>
+                    <span className="absolute top-1.5 right-2 text-xs bg-white/30 rounded px-1.5">{teamLabel(team)}</span>
                   )}
                 </button>
               );
@@ -862,7 +877,7 @@ function RevealScreen({
           <h2 className="text-center text-lg font-bold mt-3 mb-4">🎉 全員のチームが決定</h2>
           <div className="space-y-2">
             {Array.from(teamMembersMap.keys()).sort((a, b) => a - b).map((t) => (
-              <TeamCard key={t} teamNumber={t} members={teamMembersMap.get(t) ?? []} />
+              <TeamCard key={t} teamNumber={t} members={teamMembersMap.get(t) ?? []} memberCodes={memberCodes} />
             ))}
           </div>
         </>
@@ -893,8 +908,8 @@ function RevealScreen({
 }
 
 /* ---------- RevealOverlay ---------- */
-function RevealOverlay({ memberName, grade, teamNumber, onDismiss }: {
-  memberName: string; grade?: Grade; teamNumber: number; onDismiss: () => void;
+function RevealOverlay({ memberName, code, grade, teamNumber, onDismiss }: {
+  memberName: string; code: string; grade?: Grade; teamNumber: number; onDismiss: () => void;
 }) {
   return (
     <button onClick={onDismiss}
@@ -905,9 +920,13 @@ function RevealOverlay({ memberName, grade, teamNumber, onDismiss }: {
       </div>
       <div className={`reveal-pop w-52 h-52 rounded-full flex flex-col items-center justify-center text-white shadow-2xl ${teamColor(teamNumber)}`}>
         <div className="text-sm opacity-90 tracking-wide">YOUR TEAM</div>
-        <div className="text-8xl font-black leading-none">{teamLetter(teamNumber)}</div>
+        <div className="text-8xl font-black leading-none">{teamLabel(teamNumber)}</div>
       </div>
       <div className={`mt-5 text-2xl font-bold ${teamTextColor(teamNumber)}`}>{teamName(teamNumber)}</div>
+      <div className="mt-4 flex items-center gap-2 text-slate-600">
+        <span className="text-sm">あなたの記号</span>
+        <span className="min-w-10 h-10 px-2 rounded-lg bg-slate-800 text-white text-2xl font-black flex items-center justify-center">{code}</span>
+      </div>
       <div className="mt-10 text-sm text-slate-400">タップして次の人へ →</div>
       <style jsx>{`
         .reveal-pop { animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
@@ -921,17 +940,20 @@ function RevealOverlay({ memberName, grade, teamNumber, onDismiss }: {
   );
 }
 
-function TeamCard({ teamNumber, members }: { teamNumber: number; members: Member[] }) {
+function TeamCard({ teamNumber, members, memberCodes }: {
+  teamNumber: number; members: Member[]; memberCodes: Map<string, string>;
+}) {
   return (
     <div className="bg-white rounded-2xl shadow-sm p-3 flex items-start gap-3">
       <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-lg shrink-0 ${teamColor(teamNumber)}`}>
-        {teamLetter(teamNumber)}
+        {teamLabel(teamNumber)}
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-xs text-slate-500 mb-0.5">{teamName(teamNumber)}</div>
         <div className="flex flex-wrap gap-x-2 gap-y-0.5">
           {members.map((m) => (
-            <span key={m.id} className="flex items-center gap-0.5 text-sm font-medium">
+            <span key={m.id} className="flex items-center gap-1 text-sm font-medium">
+              <span className="min-w-5 h-5 px-1 rounded bg-slate-700 text-white text-xs font-bold flex items-center justify-center">{memberCodes.get(m.id)}</span>
               {m.name}<GradeBadge grade={m.grade} mini />
             </span>
           ))}
@@ -946,8 +968,9 @@ function TeamCard({ teamNumber, members }: { teamNumber: number; members: Member
  *  MatchesScreen
  * ==================================================================== */
 
-function MatchesScreen({ assignment, memberById, numTeams, courtCount, refereeMode, onReshuffle, onBack }: {
+function MatchesScreen({ assignment, memberById, memberCodes, numTeams, courtCount, refereeMode, onReshuffle, onBack }: {
   assignment: TeamAssignment; memberById: Map<string, Member>;
+  memberCodes: Map<string, string>;
   numTeams: number; courtCount: CourtCount; refereeMode: boolean;
   onReshuffle: () => void; onBack: () => void;
 }) {
@@ -958,8 +981,15 @@ function MatchesScreen({ assignment, memberById, numTeams, courtCount, refereeMo
 
   const restLabel = refereeMode ? "審判" : "休憩";
 
+  function codeOf(m: Member): string { return memberCodes.get(m.id) ?? "?"; }
+
+  // チーム内は記号順（A, B, C…）に並べる
   function getMembers(t: number): Member[] {
-    return (assignment.get(t) ?? []).map((id) => memberById.get(id)).filter(Boolean) as Member[];
+    const ms = (assignment.get(t) ?? []).map((id) => memberById.get(id)).filter(Boolean) as Member[];
+    return ms.sort((a, b) => {
+      const ca = codeOf(a), cb = codeOf(b);
+      return ca.length - cb.length || ca.localeCompare(cb);
+    });
   }
 
   return (
@@ -982,10 +1012,11 @@ function MatchesScreen({ assignment, memberById, numTeams, courtCount, refereeMo
             const ms = getMembers(t);
             return (
               <div key={t} className="flex items-start gap-2">
-                <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0 ${teamColor(t)}`}>{teamLetter(t)}</span>
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0 ${teamColor(t)}`}>{teamLabel(t)}</span>
                 <div className="flex flex-wrap gap-x-2 gap-y-0.5 pt-0.5">
                   {ms.map((m) => (
-                    <span key={m.id} className="flex items-center gap-0.5 text-sm text-slate-700 font-medium">
+                    <span key={m.id} className="flex items-center gap-1 text-sm text-slate-700 font-medium">
+                      <span className="min-w-5 h-5 px-1 rounded bg-slate-700 text-white text-xs font-bold flex items-center justify-center">{codeOf(m)}</span>
                       {m.name}<GradeBadge grade={m.grade} mini />
                     </span>
                   ))}
@@ -1012,9 +1043,9 @@ function MatchesScreen({ assignment, memberById, numTeams, courtCount, refereeMo
               {s.refereeOrRest !== null && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-slate-500">{restLabel}:</span>
-                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-sm ${teamColor(s.refereeOrRest)}`}>{teamLetter(s.refereeOrRest)}</span>
-                  <span className="text-xs text-slate-500 truncate max-w-[100px]">
-                    {getMembers(s.refereeOrRest).map((m) => m.name).join("/")}
+                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-sm ${teamColor(s.refereeOrRest)}`}>{teamLabel(s.refereeOrRest)}</span>
+                  <span className="text-sm font-bold text-slate-600 tracking-wide">
+                    {getMembers(s.refereeOrRest).map(codeOf).join("・")}
                   </span>
                 </div>
               )}
@@ -1027,10 +1058,10 @@ function MatchesScreen({ assignment, memberById, numTeams, courtCount, refereeMo
                       {m.courtName && (
                         <div className="text-xs font-bold text-slate-500 mb-2">{m.courtName}</div>
                       )}
-                      <div className="flex items-start gap-2">
-                        <TeamPill teamNumber={m.teamA} members={getMembers(m.teamA)} />
-                        <span className="text-slate-400 text-xs font-bold pt-3 shrink-0">VS</span>
-                        <TeamPill teamNumber={m.teamB} members={getMembers(m.teamB)} />
+                      <div className="flex items-center gap-2">
+                        <TeamPill teamNumber={m.teamA} codes={getMembers(m.teamA).map(codeOf)} />
+                        <span className="text-slate-400 text-xs font-bold shrink-0">VS</span>
+                        <TeamPill teamNumber={m.teamB} codes={getMembers(m.teamB).map(codeOf)} />
                       </div>
                     </div>
                   ))}
@@ -1056,16 +1087,12 @@ function MatchesScreen({ assignment, memberById, numTeams, courtCount, refereeMo
   );
 }
 
-function TeamPill({ teamNumber, members }: { teamNumber: number; members: Member[] }) {
+function TeamPill({ teamNumber, codes }: { teamNumber: number; codes: string[] }) {
   return (
-    <div className="flex-1 flex items-start gap-2 min-w-0">
-      <span className={`w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold shrink-0 ${teamColor(teamNumber)}`}>{teamLetter(teamNumber)}</span>
-      <div className="min-w-0 flex flex-wrap gap-x-1.5 gap-y-0.5 pt-1">
-        {members.map((m) => (
-          <span key={m.id} className="flex items-center gap-0.5 text-xs text-slate-700 font-medium">
-            {m.name}<GradeBadge grade={m.grade} mini />
-          </span>
-        ))}
+    <div className="flex-1 flex items-center gap-2 min-w-0">
+      <span className={`w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold shrink-0 ${teamColor(teamNumber)}`}>{teamLabel(teamNumber)}</span>
+      <div className="min-w-0 text-xl font-black text-slate-800 tracking-wider">
+        {codes.join("・")}
       </div>
     </div>
   );
